@@ -1,0 +1,25 @@
+# Terraform local state can contain sensitive infrastructure metadata.
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfplan
+**/terraform.tfvars
+**/crash.log
+# Commit .terraform.lock.hcl after terraform init.
+
+# Generated handoff archives and machine-local files
+*.zip
+.DS_Store
+.env
+.env.*
+!*.example
+
+node_modules/
+coverage/
+*.log
+
+.venv-locust/
+loadtest/results/
+
+__pycache__/
+*.pyc

@@ -1,0 +1,10 @@
+*
+!package.json
+!package-lock.json
+!Dockerfile.services
+!.dockerignore
+!cloudbuild-services.yaml
+!services/
+!services/**
+!database/
+!database/**

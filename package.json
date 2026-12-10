@@ -1,0 +1,22 @@
+{
+  "name": "daily-grind-services",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "services/function.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "functions-framework --target=checkout",
+    "function": "functions-framework --target=checkout --port=8082",
+    "migrate": "node database/migrate.js",
+    "test": "node --test tests/*.test.js",
+    "api": "node services/api.js"
+  },
+  "dependencies": {
+    "@google-cloud/functions-framework": "^3.4.0",
+    "google-auth-library": "^9.15.0",
+    "pg": "^8.13.0"
+  }
+}

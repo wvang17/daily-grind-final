@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y docker.io curl jq
+systemctl enable --now docker
+DEVICE=/dev/disk/by-id/google-postgres-data
+if ! blkid "$DEVICE"; then mkfs.ext4 -F "$DEVICE"; fi
+mkdir -p /srv/postgres
+mountpoint -q /srv/postgres || mount "$DEVICE" /srv/postgres
+grep -q 'google-postgres-data' /etc/fstab || echo '/dev/disk/by-id/google-postgres-data /srv/postgres ext4 defaults 0 2' >> /etc/fstab
+mkdir -p /etc/systemd/system/docker.service.d
+printf '[Unit]\nRequiresMountsFor=/srv/postgres\n' > /etc/systemd/system/docker.service.d/postgres.conf
+systemctl daemon-reload
+mkdir -p /etc/daily-grind
+chmod 700 /etc/daily-grind
+TOKEN=$(curl -fsS -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token | jq -r .access_token)
+get_secret() {
+  curl -fsS -H "Authorization: Bearer $TOKEN" "https://secretmanager.googleapis.com/v1/$1:access" | jq -r .payload.data | base64 -d
+}
+umask 077
+get_secret '${password_version}' > /etc/daily-grind/password
+printf 'DATABASE_URL=%s\n' "$(get_secret '${url_version}')" > /etc/daily-grind/database.env
+docker inspect shop-postgres >/dev/null 2>&1 || docker run -d --name shop-postgres --restart always \
+  -e POSTGRES_USER=shop -e POSTGRES_DB=shop -e POSTGRES_PASSWORD_FILE=/run/password -e PGDATA=/var/lib/postgresql/data/pgdata \
+  -v /etc/daily-grind/password:/run/password:ro -v /srv/postgres:/var/lib/postgresql/data \
+  -p 5432:5432 postgres:16-alpine
+for attempt in $(seq 1 60); do docker exec shop-postgres pg_isready -U shop -d shop && break; sleep 2; done
+printf '%s' "$TOKEN" | docker login -u oauth2accesstoken --password-stdin '${registry}'
+docker pull '${image}'
+docker run --rm --network host --env-file /etc/daily-grind/database.env '${image}' node database/migrate.js
+docker logout '${registry}'
